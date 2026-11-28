@@ -21,8 +21,6 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import org.apache.jena.atlas.web.HttpException;
-
-import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.ResultSetFormatter;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
@@ -39,6 +37,12 @@ public class ConvorLoader {
   private static final String DESTINATION
           = "http://localhost:3030/starwars";
 
+  private static final Path OUTPUT_DIR
+          = Path.of("output");
+
+  private static final Path OUTPUT_FILE
+          = OUTPUT_DIR.resolve("convor_model.ttl");
+
   private static final String TRIPLE_COUNT
           = """
             SELECT (COUNT(*) AS ?tripleCount)
@@ -48,6 +52,7 @@ public class ConvorLoader {
             """;
 
   public static void main(String[] args) {
+
     var combined = ModelFactory.createDefaultModel();
 
     try {
@@ -83,17 +88,13 @@ public class ConvorLoader {
           part.close();
         }
       }
-
       System.out.println("Loaded %d documents and %,d distinct triples."
               .formatted(visited.size(), combined.size()));
 
-      var outputDirectory = Path.of("output");
-      var outputFile = outputDirectory.resolve("convor_model.ttl");
-
-      try (var output = Files.newOutputStream(outputFile)) {
-        Files.createDirectories(outputDirectory);
+      try (var output = Files.newOutputStream(OUTPUT_FILE)) {
+        Files.createDirectories(OUTPUT_DIR);
         RDFDataMgr.write(output, combined, Lang.TTL);
-        System.out.println("Saved model to: " + outputFile);
+        System.out.println("Saved model to: " + OUTPUT_FILE);
       } catch (IOException ex) {
         System.out.println(ex.getCause());
         System.out.println(ex.getMessage());
@@ -104,7 +105,7 @@ public class ConvorLoader {
         connection.put(combined);
         System.out.println("Uploaded to: " + DESTINATION);
 
-        try (QueryExecution execution = connection.query(TRIPLE_COUNT)) {
+        try (var execution = connection.query(TRIPLE_COUNT)) {
           ResultSetFormatter.out(execution.execSelect());
         }
       } catch (HttpException ex) {
