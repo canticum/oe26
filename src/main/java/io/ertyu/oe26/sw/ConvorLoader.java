@@ -15,14 +15,19 @@
  */
 package io.ertyu.oe26.sw;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import org.apache.jena.atlas.web.HttpException;
 
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.ResultSetFormatter;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.vocabulary.OWL;
 
@@ -82,6 +87,18 @@ public class ConvorLoader {
       System.out.println("Loaded %d documents and %,d distinct triples."
               .formatted(visited.size(), combined.size()));
 
+      var outputDirectory = Path.of("output");
+      var outputFile = outputDirectory.resolve("convor_model.ttl");
+
+      try (var output = Files.newOutputStream(outputFile)) {
+        Files.createDirectories(outputDirectory);
+        RDFDataMgr.write(output, combined, Lang.TTL);
+        System.out.println("Saved model to: " + outputFile);
+      } catch (IOException ex) {
+        System.out.println(ex.getCause());
+        System.out.println(ex.getMessage());
+      }
+
       try (var connection = RDFConnection.connect(DESTINATION)) {
         // put(): Replace the dataset's default graph with the complete model.
         connection.put(combined);
@@ -90,6 +107,9 @@ public class ConvorLoader {
         try (QueryExecution execution = connection.query(TRIPLE_COUNT)) {
           ResultSetFormatter.out(execution.execSelect());
         }
+      } catch (HttpException ex) {
+        System.out.println(ex.getCause());
+        System.out.println(ex.getMessage());
       }
     } finally {
       combined.close();
